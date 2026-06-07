@@ -1,0 +1,66 @@
+# Bridge to Claude — Docker Compose deployment.
+#
+# Quick start:
+#   docker compose up -d --build
+#   docker compose exec bridge claude /login    # first run only
+#   curl http://<host-ip>:7331/health
+#
+# The container binds to 0.0.0.0:7331 internally; `ports:` publishes that
+# on every host interface. Set BRIDGE_API_KEY before `up` if exposing on a
+# LAN you don't fully trust.
+
+services:
+  bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: bridge-to-claude:latest
+    container_name: bridge-to-claude
+    restart: unless-stopped
+
+    # Publish on every host interface so LAN clients can reach it.
+    # Change to "127.0.0.1:7331:7331" for host-local only.
+    ports:
+      - "${BRIDGE_BIND_ADDR:-0.0.0.0}:${BRIDGE_PORT:-7331}:7331"
+
+    environment:
+      # Optional shared secret. When set, clients must send
+      #   Authorization: Bearer <BRIDGE_API_KEY>
+      BRIDGE_API_KEY:       "${BRIDGE_API_KEY:-}"
+      BRIDGE_DEFAULT_MODEL: "${BRIDGE_DEFAULT_MODEL:-claude-sonnet-4-6}"
+
+    # Persistent volumes survive container rebuilds.
+    #   claude-config — OAuth tokens / session (`claude /login` writes here)
+    #   bridge-data   — relay-cwd + any future bridge state
+    volumes:
+      - claude-config:/root/.claude
+      - bridge-data:/root/.local/share/bridge_to_claude
+
+    # tty/stdin needed for `docker compose exec bridge claude /login`
+    # to render the interactive OAuth prompt.
+    tty: true
+    stdin_open: true
+
+    # The CMD baked into the image binds 0.0.0.0:7331. We override here only
+    # to inject optional --api-key / --default-model from the host env.
+    command:
+      - /bin/sh
+      - -c
+      - >
+        python bridge.py
+        --host 0.0.0.0
+        --port 7331
+        --default-model "$${BRIDGE_DEFAULT_MODEL}"
+        $${BRIDGE_API_KEY:+--api-key "$${BRIDGE_API_KEY}"}
+
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:7331/health', timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  claude-config:
+  bridge-data:
