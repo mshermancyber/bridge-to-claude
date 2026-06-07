@@ -1,0 +1,15 @@
+# Keep build context small + reproducible.
+.venv/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+bridge.log
+*.log
+releases/
+.git/
+.gitignore
+.idea/
+.vscode/
+*.swp
+*.tar.gz
+*.7z
