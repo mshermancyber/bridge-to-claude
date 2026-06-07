@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Runtime
+bridge.log
+*.log
+
+# Secrets -- never commit
+.env
+.key.env
+*.key
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# Build artifacts
+*.tar.gz
+*.7z
+
+# Local state
+backups/
+releases/
